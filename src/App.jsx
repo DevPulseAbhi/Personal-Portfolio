@@ -263,6 +263,15 @@ function App() {
                 {item}
               </a>
             ))}
+            <a
+              className="nav-linkedin-mobile"
+              href="https://www.linkedin.com/in/devpulseabhi/"
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMobileOpen(false)}
+            >
+              LinkedIn <ArrowUpRight size={14} />
+            </a>
           </div>
           <div className="nav-actions">
             <button
@@ -274,11 +283,11 @@ function App() {
             </button>
             <a
               className="nav-cta"
-              href={portfolio.resumePath}
+              href="https://www.linkedin.com/in/devpulseabhi/"
               target="_blank"
               rel="noopener noreferrer"
             >
-              Resume <ArrowUpRight size={15} />
+              LinkedIn <ArrowUpRight size={15} />
             </a>
             <button
               className="menu-button icon-button"
