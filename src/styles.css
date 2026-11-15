@@ -1416,6 +1416,18 @@ select {
   gap: 20px;
 }
 
+@media (max-width: 1100px) {
+    .resume-panel {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 28px;
+    }
+
+    .resume-actions {
+        grid-column: 1 / -1;
+        flex-wrap: wrap;
+    }
+}
+
 .resume-section { padding-bottom: 120px; }
 .resume-panel { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 35px; padding: 36px; border: 1px solid var(--line); background: linear-gradient(110deg, var(--surface), transparent); }
 .resume-panel h2 { margin: 13px 0 0; font-size: 42px; }
@@ -1528,24 +1540,30 @@ select {
         padding-bottom: 120px;
     }
     .resume-panel {
-        display: grid;
-        grid-template-columns: 1fr 1fr auto;
-        align-items: end;
-        gap: 35px;
-        padding: 36px;
-        border: 1px solid var(--line);
-        background: linear-gradient(110deg, var(--surface), transparent);
+        grid-template-columns: minmax(0, 1fr);
+        gap: 22px;
+        padding: 24px;
     }
     .resume-panel h2 {
         margin: 13px 0 0;
-        font-size: 42px;
+        font-size: clamp(32px, 9vw, 42px);
     }
     .resume-panel p {
-        max-width: 340px;
+        max-width: 100%;
         margin: 0;
         color: var(--muted);
         font-size: 13px;
         line-height: 1.7;
+    }
+    .resume-actions {
+        grid-column: auto;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+    }
+    .resume-actions .button {
+        width: 100%;
+        white-space: nowrap;
     }
 
     .hero {
