@@ -139,9 +139,9 @@ function App() {
   const sceneInteractionRef = useRef(null);
   const sceneLayersRef = useRef([]);
   const sceneMotionRef = useRef({
-    x: 0, y: 0, rotateX: 0, rotateY: 0,
-    vx: 0, vy: 0, vRotateX: 0, vRotateY: 0,
-    targetX: 0, targetY: 0, targetRotateX: 0, targetRotateY: 0,
+    x: 0, y: 0, scaleX: 1, scaleY: 1,
+    vx: 0, vy: 0, vScaleX: 0, vScaleY: 0,
+    targetX: 0, targetY: 0, targetScaleX: 1, targetScaleY: 1,
     frame: 0,
   });
 
@@ -325,10 +325,10 @@ function App() {
         element.style.transform = "none";
         sceneLayersRef.current.forEach((layer) => {
           layer.style.translate = "0px 0px";
-          layer.style.rotate = "0deg";
         });
-        motionState.x = motionState.y = motionState.rotateX = motionState.rotateY = 0;
-        motionState.vx = motionState.vy = motionState.vRotateX = motionState.vRotateY = 0;
+        motionState.x = motionState.y = 0;
+        motionState.scaleX = motionState.scaleY = 1;
+        motionState.vx = motionState.vy = motionState.vScaleX = motionState.vScaleY = 0;
         return;
       }
 
@@ -336,25 +336,24 @@ function App() {
       const damping = 0.78;
       motionState.vx = (motionState.vx + (motionState.targetX - motionState.x) * spring) * damping;
       motionState.vy = (motionState.vy + (motionState.targetY - motionState.y) * spring) * damping;
-      motionState.vRotateX = (motionState.vRotateX + (motionState.targetRotateX - motionState.rotateX) * spring) * damping;
-      motionState.vRotateY = (motionState.vRotateY + (motionState.targetRotateY - motionState.rotateY) * spring) * damping;
+      motionState.vScaleX = (motionState.vScaleX + (motionState.targetScaleX - motionState.scaleX) * spring) * damping;
+      motionState.vScaleY = (motionState.vScaleY + (motionState.targetScaleY - motionState.scaleY) * spring) * damping;
       motionState.x += motionState.vx;
       motionState.y += motionState.vy;
-      motionState.rotateX += motionState.vRotateX;
-      motionState.rotateY += motionState.vRotateY;
+      motionState.scaleX += motionState.vScaleX;
+      motionState.scaleY += motionState.vScaleY;
 
-      element.style.transform = `perspective(760px) translate3d(${motionState.x.toFixed(2)}px, ${motionState.y.toFixed(2)}px, 0) rotateX(${motionState.rotateX.toFixed(2)}deg) rotateY(${motionState.rotateY.toFixed(2)}deg)`;
+      element.style.transform = `translate3d(${motionState.x.toFixed(2)}px, ${motionState.y.toFixed(2)}px, 0) scale3d(${motionState.scaleX.toFixed(3)}, ${motionState.scaleY.toFixed(3)}, 1)`;
       sceneLayersRef.current.forEach((layer) => {
         const depth = Number(layer.dataset.depth) || 0;
         layer.style.translate = `${(-motionState.x * depth).toFixed(2)}px ${(-motionState.y * depth).toFixed(2)}px`;
-        layer.style.rotate = `${(motionState.rotateY * depth * 0.18).toFixed(2)}deg`;
       });
 
       const values = [
         [motionState.x, motionState.targetX, motionState.vx],
         [motionState.y, motionState.targetY, motionState.vy],
-        [motionState.rotateX, motionState.targetRotateX, motionState.vRotateX],
-        [motionState.rotateY, motionState.targetRotateY, motionState.vRotateY],
+        [motionState.scaleX, motionState.targetScaleX, motionState.vScaleX],
+        [motionState.scaleY, motionState.targetScaleY, motionState.vScaleY],
       ];
       const stillMoving = values.some(([current, target, velocity]) =>
         Math.abs(current - target) > 0.025 || Math.abs(velocity) > 0.025,
@@ -365,10 +364,10 @@ function App() {
       } else {
         motionState.x = motionState.targetX;
         motionState.y = motionState.targetY;
-        motionState.rotateX = motionState.targetRotateX;
-        motionState.rotateY = motionState.targetRotateY;
-        motionState.vx = motionState.vy = motionState.vRotateX = motionState.vRotateY = 0;
-        element.style.transform = `perspective(760px) translate3d(${motionState.x}px, ${motionState.y}px, 0) rotateX(${motionState.rotateX}deg) rotateY(${motionState.rotateY}deg)`;
+        motionState.scaleX = motionState.targetScaleX;
+        motionState.scaleY = motionState.targetScaleY;
+        motionState.vx = motionState.vy = motionState.vScaleX = motionState.vScaleY = 0;
+        element.style.transform = `translate3d(${motionState.x}px, ${motionState.y}px, 0) scale3d(${motionState.scaleX}, ${motionState.scaleY}, 1)`;
       }
     };
 
@@ -387,15 +386,15 @@ function App() {
     const motionState = sceneMotionRef.current;
     motionState.targetX = x * 12;
     motionState.targetY = y * 9;
-    motionState.targetRotateX = -y * 10;
-    motionState.targetRotateY = x * 13;
+    motionState.targetScaleX = 1 + Math.abs(x) * 0.08 - Math.abs(y) * 0.035;
+    motionState.targetScaleY = 1 + Math.abs(y) * 0.08 - Math.abs(x) * 0.035;
     animateSceneMotion();
   }
 
   function resetSceneMotion() {
     const motionState = sceneMotionRef.current;
     motionState.targetX = motionState.targetY = 0;
-    motionState.targetRotateX = motionState.targetRotateY = 0;
+    motionState.targetScaleX = motionState.targetScaleY = 1;
     animateSceneMotion();
   }
 
