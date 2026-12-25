@@ -489,6 +489,13 @@ button:not(:disabled):active,
     transform-origin: center bottom;
 }
 
+.scene-interaction {
+    position: absolute;
+    inset: 0;
+    transform-style: preserve-3d;
+    will-change: transform;
+}
+
 .abstract-scene {
     position: absolute;
     inset: 0;
@@ -2395,6 +2402,18 @@ select {
         animation: none !important;
     }
 
+    .scene-interaction {
+        transform: none !important;
+        will-change: auto;
+    }
+
+    .scene-orbit-wide,
+    .scene-orbit-tall,
+    .scene-core,
+    .scene-node {
+        animation: none !important;
+    }
+
     .skill-group:hover,
     .skill-group:focus-within {
         transform: none !important;
@@ -2440,6 +2459,8 @@ select {
 @media (max-width: 560px) { .contribution-heading, .contribution-empty { align-items: flex-start; flex-direction: column; } }
 
 @media (hover: none) {
+    .scene-interaction { will-change: auto; }
+
     .button:hover,
     button:hover,
     .nav-cta:hover,

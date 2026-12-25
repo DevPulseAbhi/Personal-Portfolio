@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Activity,
@@ -136,6 +136,14 @@ function App() {
   const [contactStatus, setContactStatus] = useState("idle");
   const [certificateAvailable, setCertificateAvailable] = useState(null);
   const [certificateMime, setCertificateMime] = useState(null);
+  const sceneInteractionRef = useRef(null);
+  const sceneLayersRef = useRef([]);
+  const sceneMotionRef = useRef({
+    x: 0, y: 0, rotateX: 0, rotateY: 0,
+    vx: 0, vy: 0, vRotateX: 0, vRotateY: 0,
+    targetX: 0, targetY: 0, targetRotateX: 0, targetRotateY: 0,
+    frame: 0,
+  });
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -208,6 +216,18 @@ function App() {
       });
 
     return () => controller.abort();
+  }, []);
+
+  useEffect(() => () => {
+    const frame = sceneMotionRef.current.frame;
+    if (frame) window.cancelAnimationFrame(frame);
+  }, []);
+
+  useEffect(() => {
+    sceneLayersRef.current = Array.from(
+      sceneInteractionRef.current?.querySelectorAll("[data-depth]") || [],
+    );
+    return () => { sceneLayersRef.current = []; };
   }, []);
 
   useEffect(() => {
@@ -290,6 +310,93 @@ function App() {
   function resetMagnetic(event) {
     event.currentTarget.style.setProperty("--mag-x", "0px");
     event.currentTarget.style.setProperty("--mag-y", "0px");
+  }
+
+  function animateSceneMotion() {
+    const motionState = sceneMotionRef.current;
+    if (motionState.frame) return;
+
+    const tick = () => {
+      motionState.frame = 0;
+      const element = sceneInteractionRef.current;
+      if (!element) return;
+
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        element.style.transform = "none";
+        sceneLayersRef.current.forEach((layer) => {
+          layer.style.translate = "0px 0px";
+          layer.style.rotate = "0deg";
+        });
+        motionState.x = motionState.y = motionState.rotateX = motionState.rotateY = 0;
+        motionState.vx = motionState.vy = motionState.vRotateX = motionState.vRotateY = 0;
+        return;
+      }
+
+      const spring = 0.11;
+      const damping = 0.78;
+      motionState.vx = (motionState.vx + (motionState.targetX - motionState.x) * spring) * damping;
+      motionState.vy = (motionState.vy + (motionState.targetY - motionState.y) * spring) * damping;
+      motionState.vRotateX = (motionState.vRotateX + (motionState.targetRotateX - motionState.rotateX) * spring) * damping;
+      motionState.vRotateY = (motionState.vRotateY + (motionState.targetRotateY - motionState.rotateY) * spring) * damping;
+      motionState.x += motionState.vx;
+      motionState.y += motionState.vy;
+      motionState.rotateX += motionState.vRotateX;
+      motionState.rotateY += motionState.vRotateY;
+
+      element.style.transform = `perspective(760px) translate3d(${motionState.x.toFixed(2)}px, ${motionState.y.toFixed(2)}px, 0) rotateX(${motionState.rotateX.toFixed(2)}deg) rotateY(${motionState.rotateY.toFixed(2)}deg)`;
+      sceneLayersRef.current.forEach((layer) => {
+        const depth = Number(layer.dataset.depth) || 0;
+        layer.style.translate = `${(-motionState.x * depth).toFixed(2)}px ${(-motionState.y * depth).toFixed(2)}px`;
+        layer.style.rotate = `${(motionState.rotateY * depth * 0.18).toFixed(2)}deg`;
+      });
+
+      const values = [
+        [motionState.x, motionState.targetX, motionState.vx],
+        [motionState.y, motionState.targetY, motionState.vy],
+        [motionState.rotateX, motionState.targetRotateX, motionState.vRotateX],
+        [motionState.rotateY, motionState.targetRotateY, motionState.vRotateY],
+      ];
+      const stillMoving = values.some(([current, target, velocity]) =>
+        Math.abs(current - target) > 0.025 || Math.abs(velocity) > 0.025,
+      );
+
+      if (stillMoving) {
+        motionState.frame = window.requestAnimationFrame(tick);
+      } else {
+        motionState.x = motionState.targetX;
+        motionState.y = motionState.targetY;
+        motionState.rotateX = motionState.targetRotateX;
+        motionState.rotateY = motionState.targetRotateY;
+        motionState.vx = motionState.vy = motionState.vRotateX = motionState.vRotateY = 0;
+        element.style.transform = `perspective(760px) translate3d(${motionState.x}px, ${motionState.y}px, 0) rotateX(${motionState.rotateX}deg) rotateY(${motionState.rotateY}deg)`;
+      }
+    };
+
+    motionState.frame = window.requestAnimationFrame(tick);
+  }
+
+  function handleScenePointerMove(event) {
+    if (
+      event.pointerType !== "mouse" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width * 2 - 1;
+    const y = (event.clientY - rect.top) / rect.height * 2 - 1;
+    const motionState = sceneMotionRef.current;
+    motionState.targetX = x * 12;
+    motionState.targetY = y * 9;
+    motionState.targetRotateX = -y * 10;
+    motionState.targetRotateY = x * 13;
+    animateSceneMotion();
+  }
+
+  function resetSceneMotion() {
+    const motionState = sceneMotionRef.current;
+    motionState.targetX = motionState.targetY = 0;
+    motionState.targetRotateX = motionState.targetRotateY = 0;
+    animateSceneMotion();
   }
 
   async function submitContact(event) {
@@ -453,29 +560,34 @@ function App() {
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.8, delay: 0.15 }}
             className="hero-visual"
+            onPointerMove={handleScenePointerMove}
+            onPointerLeave={resetSceneMotion}
+            onPointerCancel={resetSceneMotion}
           >
             <div className="portrait-card">
               <div className="portrait-grid" />
-              <div className="abstract-scene" role="img" aria-label="Abstract orbital system visual">
-                <div className="scene-haze" />
-                <div className="scene-orbit scene-orbit-wide" />
-                <div className="scene-orbit scene-orbit-tall" />
-                <div className="scene-ring ring-back" />
-                <div className="scene-core">
-                  <div className="core-surface" />
-                  <div className="core-cut" />
-                  <div className="core-highlight" />
+              <div className="scene-interaction" ref={sceneInteractionRef}>
+                <div className="abstract-scene" role="img" aria-label="Abstract orbital system visual">
+                  <div className="scene-haze" />
+                  <div className="scene-orbit scene-orbit-wide" data-depth="-0.28" />
+                  <div className="scene-orbit scene-orbit-tall" data-depth="0.34" />
+                  <div className="scene-ring ring-back" data-depth="-0.42" />
+                  <div className="scene-core">
+                    <div className="core-surface" />
+                    <div className="core-cut" />
+                    <div className="core-highlight" />
+                  </div>
+                  <div className="scene-node node-primary" />
+                  <div className="scene-node node-secondary" />
+                  <div className="scene-tag">FLUID / SYSTEMS</div>
                 </div>
-                <div className="scene-node node-primary" />
-                <div className="scene-node node-secondary" />
-                <div className="scene-tag">FLUID / SYSTEMS</div>
+                <div className="orbit orbit-a" data-depth="0.46" />
+                <div className="orbit orbit-b" data-depth="-0.38" />
               </div>
               <div className="portrait-caption">
                 <span>ABSTRACT / 001</span>
                 <strong>Ideas in motion.</strong>
               </div>
-              <div className="orbit orbit-a" />
-              <div className="orbit orbit-b" />
               <span className="coord coord-one">28.9845° N</span>
               <span className="coord coord-two">77.7064° E</span>
             </div>
