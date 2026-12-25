@@ -28,6 +28,7 @@ const navItems = [
   "Education",
   "Skills",
   "Projects",
+  "Hackathons",
   "GitHub",
   "Contributions",
   "Experience",
@@ -116,6 +117,7 @@ function ContributionGraph({ state }) {
 function App() {
   const [theme, setTheme] = useState("dark");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState("");
   const [github, setGithub] = useState({
     status: "loading",
     profile: null,
@@ -132,6 +134,8 @@ function App() {
   const [copied, setCopied] = useState(false);
   const [selectedProject, setSelectedProject] = useState(null);
   const [contactStatus, setContactStatus] = useState("idle");
+  const [certificateAvailable, setCertificateAvailable] = useState(null);
+  const [certificateMime, setCertificateMime] = useState(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -158,6 +162,52 @@ function App() {
 
     revealElements.forEach((element) => observer.observe(element));
     return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const sections = navItems
+      .map((item) => document.getElementById(item.toLowerCase()))
+      .filter(Boolean);
+    if (!sections.length) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
+        if (visible[0]) setActiveSection(visible[0].target.id);
+      },
+      { rootMargin: "-18% 0px -64% 0px", threshold: [0, 0.08, 0.2] },
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const certificatePath = portfolio.hackathons?.[0]?.certificatePath;
+    if (!certificatePath) {
+      setCertificateAvailable(false);
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    fetch(certificatePath, { method: "HEAD", cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        const contentType = response.headers.get("content-type") || "";
+        const mime = contentType.split(";")[0].trim().toLowerCase();
+        const supported = mime === "application/pdf" || mime.startsWith("image/");
+        setCertificateMime(supported ? mime : null);
+        setCertificateAvailable(response.ok && supported);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setCertificateMime(null);
+          setCertificateAvailable(false);
+        }
+      });
+
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -209,11 +259,37 @@ function App() {
         }),
     [github.repositories, repoSearch, repoSort],
   );
+  const achievement = portfolio.hackathons?.[0];
+  const achievementProject = portfolio.projects.find(
+    (project) => project.key === achievement?.projectKey,
+  );
+  const projectKey = achievement?.projectKey?.replace(/[^a-z0-9]/gi, "").toLowerCase();
+  const achievementRepository = github.repositories.find(
+    (repository) => repository.name.replace(/[^a-z0-9]/gi, "").toLowerCase() === projectKey,
+  );
 
   function copyEmail() {
     navigator.clipboard.writeText(portfolio.email);
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
+  }
+
+  function handleMagneticMove(event) {
+    if (
+      event.pointerType !== "mouse" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) return;
+
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = ((event.clientX - rect.left - rect.width / 2) / rect.width) * 8;
+    const y = ((event.clientY - rect.top - rect.height / 2) / rect.height) * 6;
+    event.currentTarget.style.setProperty("--mag-x", `${x.toFixed(2)}px`);
+    event.currentTarget.style.setProperty("--mag-y", `${y.toFixed(2)}px`);
+  }
+
+  function resetMagnetic(event) {
+    event.currentTarget.style.setProperty("--mag-x", "0px");
+    event.currentTarget.style.setProperty("--mag-y", "0px");
   }
 
   async function submitContact(event) {
@@ -258,6 +334,8 @@ function App() {
               <a
                 key={item}
                 href={`#${item.toLowerCase()}`}
+                className={activeSection === item.toLowerCase() ? "is-active" : undefined}
+                aria-current={activeSection === item.toLowerCase() ? "location" : undefined}
                 onClick={() => setMobileOpen(false)}
               >
                 {item}
@@ -282,10 +360,12 @@ function App() {
               {theme === "dark" ? <Sun size={17} /> : <Moon size={17} />}
             </button>
             <a
-              className="nav-cta"
+              className="nav-cta magnetic-button"
               href="https://www.linkedin.com/in/devpulseabhi/"
               target="_blank"
               rel="noopener noreferrer"
+              onPointerMove={handleMagneticMove}
+              onPointerLeave={resetMagnetic}
             >
               LinkedIn <ArrowUpRight size={15} />
             </a>
@@ -340,14 +420,21 @@ function App() {
               transition={{ duration: 0.6, delay: 0.24 }}
               className="hero-actions"
             >
-              <a className="button button-primary" href="#projects">
+              <a
+                className="button button-primary magnetic-button"
+                href="#projects"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
+              >
                 Explore my work <ArrowUpRight size={16} />
               </a>
               <a
-                className="button button-quiet"
+                className="button button-quiet magnetic-button"
                 href={portfolio.githubUrl}
                 target="_blank"
                 rel="noreferrer"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
               >
                 <Code2 size={16} /> GitHub
               </a>
@@ -493,8 +580,14 @@ function App() {
             </p>
           </div>
           <div className="skills-grid">
-            {portfolio.skillGroups.map((group) => (
-              <div className="skill-group" key={group.label}>
+            {portfolio.skillGroups.map((group, index) => (
+              <div
+                className="skill-group magnetic-surface"
+                key={group.label}
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
+              >
+                <span className="skill-index">0{index + 1}</span>
                 <span className="eyebrow">{group.label}</span>
                 <div className="skill-list">
                   {group.items.map((skill) => (
@@ -571,9 +664,170 @@ function App() {
           </div>
         </section>
 
+        {achievement && (
+          <section
+            id="hackathons"
+            className="section container achievement-section"
+            data-reveal
+          >
+            <SectionLabel index="05" children="Hackathons & Achievements" />
+            <div className="achievement-heading">
+              <div>
+                <span className="eyebrow">Build / Collaborate / Lead</span>
+                <h2>
+                  Ideas under
+                  <br />
+                  <em>pressure.</em>
+                </h2>
+              </div>
+              <p>
+                A focused team build at Punjab Engineering College, where
+                NullPointers developed DevPilot during PECathon 2026.
+              </p>
+            </div>
+
+            <article className="achievement-stage">
+              <div className="achievement-visual" aria-hidden="true">
+                <span className="event-coord event-coord-top">PEC / 2026</span>
+                <div className="event-emblem">
+                  <span>PEC</span>
+                  <i />
+                  <small>HACKATHON</small>
+                </div>
+                <span className="event-coord event-coord-bottom">
+                  PUNJAB ENGINEERING COLLEGE
+                </span>
+              </div>
+
+              <div className="achievement-content">
+                <span className="eyebrow">Featured event / 01</span>
+                <h3>
+                  PECathon <em>2026</em>
+                </h3>
+                <p className="achievement-organization">
+                  Punjab Engineering College (PEC)
+                </p>
+
+                <dl className="achievement-facts">
+                  <div>
+                    <dt>Team</dt>
+                    <dd>{achievement.team}</dd>
+                  </div>
+                  <div>
+                    <dt>Role</dt>
+                    <dd>{achievement.role}</dd>
+                  </div>
+                  <div>
+                    <dt>Project</dt>
+                    <dd>{achievementProject?.name || "DevPilot"}</dd>
+                  </div>
+                </dl>
+
+                {achievementProject && (
+                  <div className="achievement-project">
+                    <span className="eyebrow">Project / DevPilot</span>
+                    <p>{achievementProject.description}</p>
+                    <div className="achievement-stack" aria-label="Technology stack">
+                      {achievementProject.stack.map((technology) => (
+                        <span key={technology}>{technology}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="achievement-contribution">
+                  <span className="eyebrow">Contribution / Responsibility</span>
+                  <p>
+                    As Team Leader, guided the NullPointers team through its
+                    PECathon project work on DevPilot.
+                  </p>
+                </div>
+
+                {achievementRepository && (
+                  <a
+                    className="achievement-repo-link"
+                    href={achievementRepository.html_url}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Explore DevPilot on GitHub <ArrowUpRight size={16} />
+                  </a>
+                )}
+              </div>
+            </article>
+
+            <div className="certificate-row">
+              <div className="certificate-description">
+                <span className="eyebrow">Supporting document / Certificate</span>
+                <h3>PECathon certificate</h3>
+                <p>
+                  {certificateAvailable
+                    ? certificateMime === "application/pdf"
+                      ? "Preview the certificate or open the original PDF."
+                      : "Preview or download the original certificate image."
+                    : certificateAvailable === null
+                      ? "Checking for the certificate file…"
+                      : "Add the certificate image or PDF to the public folder to enable its preview and actions."}
+                </p>
+                {certificateAvailable && (
+                  <div className="certificate-actions">
+                    <a
+                      className="button button-quiet magnetic-button"
+                      href={achievement.certificatePath}
+                      target="_blank"
+                      rel="noreferrer"
+                      onPointerMove={handleMagneticMove}
+                      onPointerLeave={resetMagnetic}
+                    >
+                      View Certificate <ArrowUpRight size={15} />
+                    </a>
+                    <a
+                      className="certificate-download magnetic-button"
+                      href={achievement.certificatePath}
+                      download={certificateMime === "image/jpeg" ? "PECathon-2026-certificate.jpg" : "PECathon-2026-certificate.pdf"}
+                      onPointerMove={handleMagneticMove}
+                      onPointerLeave={resetMagnetic}
+                    >
+                      Download Certificate <ArrowUpRight size={15} />
+                    </a>
+                  </div>
+                )}
+              </div>
+              <div className="certificate-preview">
+                {certificateAvailable ? (
+                  certificateMime === "application/pdf" ? (
+                    <iframe
+                      title="PECathon 2026 certificate preview"
+                      src={achievement.certificatePath}
+                      loading="lazy"
+                    />
+                  ) : (
+                    <img
+                      className="certificate-image"
+                      src={achievement.certificatePath}
+                      alt="PECathon 2026 certificate of participation for Abhinav Deshwal"
+                      loading="lazy"
+                    />
+                  )
+                ) : (
+                  <div className="certificate-placeholder" aria-live="polite">
+                    <span className="certificate-file-mark">JPG / PDF</span>
+                    <span>
+                      {certificateAvailable === null
+                        ? "Looking for certificate asset"
+                        : "Certificate preview will appear here"}
+                    </span>
+                    <small>{achievement.certificatePath}</small>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
         <section id="github" className="section github-section" data-reveal>
           <div className="container">
-            <SectionLabel index="05" children="Live signal" />
+            <SectionLabel index="06" children="Live signal" />
             <div className="github-header">
               <div>
                 <h2>
@@ -594,10 +848,12 @@ function App() {
                 </p>
               </div>
               <a
-                className="button button-quiet"
+                className="button button-quiet magnetic-button"
                 href={portfolio.githubUrl}
                 target="_blank"
                 rel="noreferrer"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
               >
                 <Code2 size={16} /> View profile <ArrowUpRight size={15} />
               </a>
@@ -689,7 +945,7 @@ function App() {
           className="section container experience-section"
           data-reveal
         >
-          <SectionLabel index="06" children="Experience" />
+          <SectionLabel index="07" children="Experience" />
           <div className="section-heading split-heading">
             <h2>
               Still becoming
@@ -776,18 +1032,22 @@ function App() {
 
             <div className="resume-actions">
               <a
-                className="button button-primary"
+                className="button button-primary magnetic-button"
                 href={portfolio.resumePath}
                 target="_blank"
                 rel="noopener noreferrer"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
               >
                 Preview Resume <ArrowUpRight size={16} />
               </a>
 
               <a
-                className="button button-quiet"
+                className="button button-quiet magnetic-button"
                 href={portfolio.resumePath}
                 download="Abhinav_Deshwal_Resume.pdf"
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
               >
                 Download PDF <ArrowUpRight size={16} />
               </a>
@@ -857,9 +1117,11 @@ function App() {
                 />
               </label>
               <button
-                className="button button-primary"
+                className="button button-primary magnetic-button"
                 type="submit"
                 disabled={contactStatus === "sending"}
+                onPointerMove={handleMagneticMove}
+                onPointerLeave={resetMagnetic}
               >
                 {contactStatus === "sending" ? "Sending..." : "Send message"}{" "}
                 <ArrowUpRight size={16} />

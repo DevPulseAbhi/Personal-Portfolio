@@ -34,5 +34,15 @@ export const portfolio = {
         { key: 'systempulse', name: 'SystemPulse', eyebrow: 'System health monitor', description: 'A focused observability concept for tracking system health, services, and operational signals.', stack: ['Python', 'Linux', 'Monitoring'], accent: 'coral' },
         { key: 'routeforge', name: 'RouteForge', eyebrow: 'Route planning workspace', description: 'A route-focused planning concept for turning destinations and constraints into clear journeys.', stack: ['JavaScript', 'Maps', 'UX'], accent: 'blue' }
     ],
+    hackathons: [
+        {
+            name: 'PECathon 2026',
+            organization: 'Punjab Engineering College (PEC)',
+            team: 'NullPointers',
+            role: 'Team Leader',
+            projectKey: 'devpilot',
+            certificatePath: '/Abhinav%20Deshwal.jpg'
+        }
+    ],
     resumePath: '/resume/Abhinav_Deshwal_Resume.pdf'
 };
